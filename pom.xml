@@ -24,8 +24,15 @@
         <maven.compiler.target>25</maven.compiler.target>
     </properties>
     <modules>
+        <module>auth-service</module>
+        <module>discovery-server-service</module>
         <module>game-engine</module>
         <module>game-service</module>
+        <module>gateway-service</module>
+        <module>lobby-service</module>
+        <module>matchmaking-service</module>
+        <module>player-stats-service</module>
+        <module>ranking-service</module>
     </modules>
 
     <dependencyManagement>

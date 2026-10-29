@@ -1,0 +1,11 @@
+**/target/
+.idea/
+*.iml
+out/
+.git/
+.env
+*.pem
+*.key
+docker-compose*.yml
+frontend/
+*.log

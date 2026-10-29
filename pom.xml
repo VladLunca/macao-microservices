@@ -19,9 +19,17 @@
 
     <properties>
         <java.version>25</java.version>
-        <spring-cloud.version>2025.1.2</spring-cloud.version>
+        <!-- 2025.1.4: gateway/context 5.0.4 (CVE-2026-47879, CVE-2026-59284) -->
+        <spring-cloud.version>2025.1.4</spring-cloud.version>
         <maven.compiler.source>25</maven.compiler.source>
         <maven.compiler.target>25</maven.compiler.target>
+
+        <!-- Security overrides for vulnerable transitive dependencies -->
+        <!-- Boot 4.1.2 manages 3.1.7: CVE-2026-110879 -->
+        <jackson-bom.version>3.1.8</jackson-bom.version>
+        <bcprov.version>1.86</bcprov.version>
+        <guava.version>33.7.2-jre</guava.version>
+        <asm.version>9.11.1</asm.version>
     </properties>
     <modules>
         <module>auth-service</module>
@@ -43,6 +51,25 @@
                 <version>${spring-cloud.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+
+            <!-- spring-cloud-starter pulls 1.85.2: CVE-2026-17508, CVE-2026-18036, CVE-2026-18040, CVE-2026-71889, CVE-2026-71891 -->
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcprov-jdk18on</artifactId>
+                <version>${bcprov.version}</version>
+            </dependency>
+            <!-- eureka-core pulls 33.0.0-jre: CVE-2026-102554 -->
+            <dependency>
+                <groupId>com.google.guava</groupId>
+                <artifactId>guava</artifactId>
+                <version>${guava.version}</version>
+            </dependency>
+            <!-- Test scope only, via json-smart/accessors-smart (9.7.1): CVE-2026-110257..110263, CVE-2026-110591 -->
+            <dependency>
+                <groupId>org.ow2.asm</groupId>
+                <artifactId>asm</artifactId>
+                <version>${asm.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

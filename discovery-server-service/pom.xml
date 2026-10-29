@@ -15,6 +15,31 @@
     <name>discovery-server-service</name>
     <description>Eureka service registry: services register here and discover each other by name</description>
 
+    <properties>
+        <!-- Jersey 4.0.3 (from the Boot BOM) is built against hk2 4.0.3 -->
+        <hk2.version>4.0.3</hk2.version>
+        <!-- jersey-apache-connector needs 4.5.13+, eureka-client drags in 4.5.3 -->
+        <httpclient.version>4.5.14</httpclient.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- eureka-server pulls hk2 spring-bridge/hk2-api 3.1.1 next to hk2-locator 4.0.3 -->
+            <dependency>
+                <groupId>org.glassfish.hk2</groupId>
+                <artifactId>hk2-bom</artifactId>
+                <version>${hk2.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.httpcomponents</groupId>
+                <artifactId>httpclient</artifactId>
+                <version>${httpclient.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
     <dependencies>
         <dependency>
             <groupId>org.springframework.cloud</groupId>

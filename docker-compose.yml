@@ -1,0 +1,153 @@
+x-service: &service
+  restart: unless-stopped
+
+services:
+  auth-mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: auth_db
+      MYSQL_USER: ${AUTH_DB_USERNAME:?set AUTH_DB_USERNAME in .env}
+      MYSQL_PASSWORD: ${AUTH_DB_PASSWORD:?set AUTH_DB_PASSWORD in .env}
+    volumes:
+      - auth-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  ranking-mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: ranking_db
+      MYSQL_USER: ${RANKING_DB_USERNAME:?set RANKING_DB_USERNAME in .env}
+      MYSQL_PASSWORD: ${RANKING_DB_PASSWORD:?set RANKING_DB_PASSWORD in .env}
+    volumes:
+      - ranking-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  redis:
+    image: redis:8-alpine
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mongo:
+    image: mongo:8
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  discovery-server-service:
+    <<: *service
+    build: { context: ., dockerfile: discovery-server-service/Dockerfile }
+    image: macao/discovery-server-service
+    ports:
+      - "8761:8761"
+
+  auth-service:
+    <<: *service
+    build: { context: ., dockerfile: auth-service/Dockerfile }
+    image: macao/auth-service
+    environment:
+      AUTH_DB_URL: jdbc:mysql://auth-mysql:3306/auth_db?useUnicode=true&characterEncoding=utf8
+      AUTH_DB_USERNAME: ${AUTH_DB_USERNAME}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD}
+    depends_on:
+      auth-mysql: { condition: service_healthy }
+
+  ranking-service:
+    <<: *service
+    build: { context: ., dockerfile: ranking-service/Dockerfile }
+    image: macao/ranking-service
+    environment:
+      RANKING_DB_URL: jdbc:mysql://ranking-mysql:3306/ranking_db?useUnicode=true&characterEncoding=utf8
+      RANKING_DB_USERNAME: ${RANKING_DB_USERNAME}
+      RANKING_DB_PASSWORD: ${RANKING_DB_PASSWORD}
+      REDIS_HOST: redis
+    depends_on:
+      ranking-mysql: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  player-stats-service:
+    <<: *service
+    build: { context: ., dockerfile: player-stats-service/Dockerfile }
+    image: macao/player-stats-service
+    environment:
+      PLAYER_STATS_MONGODB_URI: mongodb://mongo:27017/stats_db
+    depends_on:
+      mongo: { condition: service_healthy }
+
+  lobby-service:
+    <<: *service
+    build: { context: ., dockerfile: lobby-service/Dockerfile }
+    image: macao/lobby-service
+    environment:
+      REDIS_HOST: redis
+    depends_on:
+      redis: { condition: service_healthy }
+
+  matchmaking-service:
+    <<: *service
+    build: { context: ., dockerfile: matchmaking-service/Dockerfile }
+    image: macao/matchmaking-service
+    environment:
+      REDIS_HOST: redis
+    depends_on:
+      redis: { condition: service_healthy }
+
+  game-service:
+    <<: *service
+    build: { context: ., dockerfile: game-service/Dockerfile }
+    image: macao/game-service
+
+  gateway-service:
+    <<: *service
+    build: { context: ., dockerfile: gateway-service/Dockerfile }
+    image: macao/gateway-service
+    ports:
+      - "8080:8080"
+    environment:
+      LOBBY_SERVICE_URL: http://lobby-service:8082
+      MATCHMAKING_SERVICE_URL: http://matchmaking-service:8083
+      RANKING_SERVICE_URL: http://ranking-service:8084
+      PLAYER_STATS_SERVICE_URL: http://player-stats-service:8085
+      GAME_SERVICE_WS_URL: ws://game-service:8090
+    depends_on:
+      - lobby-service
+      - matchmaking-service
+      - ranking-service
+      - player-stats-service
+      - game-service
+
+  frontend:
+    <<: *service
+    build: { context: ./frontend }
+    image: macao/frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - gateway-service
+
+volumes:
+  auth-mysql-data:
+  ranking-mysql-data:
+  redis-data:
+  mongo-data:

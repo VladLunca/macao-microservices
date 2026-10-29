@@ -16,7 +16,6 @@
     <description>Single entry point: JWT validation, routing to services, WebSocket routing by roomId</description>
 
     <dependencies>
-        <!-- Spring Cloud Gateway (WebFlux), version from the Spring Cloud BOM in the parent -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-gateway-server-webflux</artifactId>

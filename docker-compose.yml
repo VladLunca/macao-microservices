@@ -1,6 +1,9 @@
 x-service: &service
   restart: unless-stopped
 
+x-eureka-env: &eureka-env
+  EUREKA_URL: http://discovery-server-service:8761/eureka
+
 services:
   auth-mysql:
     image: mysql:8.4
@@ -67,10 +70,12 @@ services:
     build: { context: ., dockerfile: auth-service/Dockerfile }
     image: macao/auth-service
     environment:
+      <<: *eureka-env
       AUTH_DB_URL: jdbc:mysql://auth-mysql:3306/auth_db?useUnicode=true&characterEncoding=utf8
       AUTH_DB_USERNAME: ${AUTH_DB_USERNAME}
       AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD}
     depends_on:
+      discovery-server-service: { condition: service_started }
       auth-mysql: { condition: service_healthy }
 
   ranking-service:
@@ -78,11 +83,13 @@ services:
     build: { context: ., dockerfile: ranking-service/Dockerfile }
     image: macao/ranking-service
     environment:
+      <<: *eureka-env
       RANKING_DB_URL: jdbc:mysql://ranking-mysql:3306/ranking_db?useUnicode=true&characterEncoding=utf8
       RANKING_DB_USERNAME: ${RANKING_DB_USERNAME}
       RANKING_DB_PASSWORD: ${RANKING_DB_PASSWORD}
       REDIS_HOST: redis
     depends_on:
+      discovery-server-service: { condition: service_started }
       ranking-mysql: { condition: service_healthy }
       redis: { condition: service_healthy }
 
@@ -91,8 +98,10 @@ services:
     build: { context: ., dockerfile: player-stats-service/Dockerfile }
     image: macao/player-stats-service
     environment:
+      <<: *eureka-env
       PLAYER_STATS_MONGODB_URI: mongodb://mongo:27017/stats_db
     depends_on:
+      discovery-server-service: { condition: service_started }
       mongo: { condition: service_healthy }
 
   lobby-service:
@@ -100,8 +109,10 @@ services:
     build: { context: ., dockerfile: lobby-service/Dockerfile }
     image: macao/lobby-service
     environment:
+      <<: *eureka-env
       REDIS_HOST: redis
     depends_on:
+      discovery-server-service: { condition: service_started }
       redis: { condition: service_healthy }
 
   matchmaking-service:
@@ -109,14 +120,20 @@ services:
     build: { context: ., dockerfile: matchmaking-service/Dockerfile }
     image: macao/matchmaking-service
     environment:
+      <<: *eureka-env
       REDIS_HOST: redis
     depends_on:
+      discovery-server-service: { condition: service_started }
       redis: { condition: service_healthy }
 
   game-service:
     <<: *service
     build: { context: ., dockerfile: game-service/Dockerfile }
     image: macao/game-service
+    environment:
+      <<: *eureka-env
+    depends_on:
+      - discovery-server-service
 
   gateway-service:
     <<: *service
@@ -125,17 +142,9 @@ services:
     ports:
       - "8080:8080"
     environment:
-      LOBBY_SERVICE_URL: http://lobby-service:8082
-      MATCHMAKING_SERVICE_URL: http://matchmaking-service:8083
-      RANKING_SERVICE_URL: http://ranking-service:8084
-      PLAYER_STATS_SERVICE_URL: http://player-stats-service:8085
-      GAME_SERVICE_WS_URL: ws://game-service:8090
+      <<: *eureka-env
     depends_on:
-      - lobby-service
-      - matchmaking-service
-      - ranking-service
-      - player-stats-service
-      - game-service
+      - discovery-server-service
 
   frontend:
     <<: *service

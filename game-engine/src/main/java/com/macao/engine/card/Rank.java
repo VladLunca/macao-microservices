@@ -18,7 +18,6 @@ public enum Rank {
         return attackValue() > 0;
     }
 
-    /** Jokers have no suit, only a color. */
     public boolean isJoker() {
         return this == BLACK_JOKER || this == RED_JOKER;
     }

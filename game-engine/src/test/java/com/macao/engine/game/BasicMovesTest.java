@@ -46,6 +46,27 @@ class BasicMovesTest {
 
         assertThatThrownBy(() -> game.play("bob", c(KING, HEARTS)))
                 .isInstanceOf(IllegalMoveException.class);
+        assertThat(game.hand("bob")).hasSize(2);
+        assertThat(game.currentPlayer()).isEqualTo("alice");
+    }
+
+    @Test
+    void rejectsDrawOutOfTurn() {
+        Game game = game(c(NINE, HEARTS), FILLER, FILLER, FILLER, DRAW_PILE);
+
+        assertThatThrownBy(() -> game.draw("carol"))
+                .isInstanceOf(IllegalMoveException.class);
+        assertThat(game.hand("carol")).hasSize(2);
+        assertThat(game.drawPileSize()).isEqualTo(DRAW_PILE.size());
+        assertThat(game.currentPlayer()).isEqualTo("alice");
+    }
+
+    @Test
+    void rejectsUnknownPlayer() {
+        Game game = game(c(NINE, HEARTS), FILLER, FILLER, FILLER, DRAW_PILE);
+
+        assertThatThrownBy(() -> game.draw("mallory"))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

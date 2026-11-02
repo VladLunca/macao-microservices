@@ -1,9 +1,12 @@
 **/target/
-.idea/
-*.iml
+**/.idea/
+**/*.iml
+**/.vscode/
 out/
 .git/
+.github/
 .env
+.env.*
 *.pem
 *.key
 docker-compose*.yml

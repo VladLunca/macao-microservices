@@ -2,12 +2,26 @@
 target/
 *.class
 *.log
-!.mvn/wrapper/maven-wrapper.properties
+# The wrapper downloads its jar on first run; only the .properties file is versioned
+.mvn/wrapper/maven-wrapper.jar
 
 # IntelliJ
 .idea/
 *.iml
+*.iws
+*.ipr
 out/
+
+# VS Code
+.vscode/
+.history/
+
+# Eclipse
+.project
+.classpath
+.settings/
+.factorypath
+bin/
 
 # Angular / Node
 frontend/node_modules/
@@ -15,12 +29,17 @@ frontend/dist/
 frontend/.angular/
 frontend/out-tsc/
 frontend/coverage/
+npm-debug.log*
 
-# Secrets and local config
+# Secrets and local config (.env.example stays versioned)
 .env
+.env.*
+!.env.example
 *.pem
 *.key
 
-# OS
+# OS / editors
 .DS_Store
 Thumbs.db
+*.swp
+*~

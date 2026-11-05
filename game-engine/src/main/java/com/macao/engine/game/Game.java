@@ -26,7 +26,7 @@ import java.util.Random;
  *   <li>Jokers can be played on any card. Only the other joker or cards of the joker's color
  *       can be played on it: black (clubs, spades) on the black joker, red (hearts, diamonds)
  *       on the red one.</li>
- *   <li>4 makes the next player skip their turn.</li>
+ *   <li>4 makes  the next player skip their turn.</li>
  *   <li>7 lets the player add, in the same move, one card of the 7's suit, optionally followed
  *       by the other cards of that rank in any suit (e.g. 7 of clubs, queen of clubs, queen of hearts).
  *       Instead of that card, the joker of the 7's color can follow it.

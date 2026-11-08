@@ -74,6 +74,8 @@ services:
       AUTH_DB_URL: jdbc:mysql://auth-mysql:3306/auth_db?useUnicode=true&characterEncoding=utf8
       AUTH_DB_USERNAME: ${AUTH_DB_USERNAME}
       AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD}
+      AUTH_JWT_PRIVATE_KEY: ${AUTH_JWT_PRIVATE_KEY:?set AUTH_JWT_PRIVATE_KEY in .env}
+      AUTH_JWT_EXPIRATION: ${AUTH_JWT_EXPIRATION:-1h}
     depends_on:
       discovery-server-service: { condition: service_started }
       auth-mysql: { condition: service_healthy }

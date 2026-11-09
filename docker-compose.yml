@@ -145,8 +145,10 @@ services:
       - "8080:8080"
     environment:
       <<: *eureka-env
+      AUTH_JWKS_URI: http://auth-service:8081/.well-known/jwks.json
     depends_on:
-      - discovery-server-service
+      discovery-server-service: { condition: service_started }
+      auth-service: { condition: service_started }
 
   frontend:
     <<: *service

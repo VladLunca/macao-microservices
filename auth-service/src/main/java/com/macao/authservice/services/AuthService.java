@@ -7,9 +7,9 @@ import com.macao.authservice.entities.User;
 import com.macao.authservice.exceptions.InvalidCredentialsException;
 import com.macao.authservice.exceptions.UserAlreadyExistsException;
 import com.macao.authservice.repositories.UserRepository;
+import com.macao.authservice.services.TokenIssuer.IssuedToken;
 import java.util.Optional;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,14 +18,17 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuthService {
 
     private final UserRepository users;
-    private final TokenService tokens;
-    private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+    private final TokenIssuer tokens;
+    private final PasswordEncoder passwordEncoder;
 
-    private final String dummyHash = passwordEncoder.encode("dummy-password");
+    // Checked when the user does not exist, so both failures take the same time
+    private final String dummyHash;
 
-    public AuthService(UserRepository users, TokenService tokens) {
+    public AuthService(UserRepository users, TokenIssuer tokens, PasswordEncoder passwordEncoder) {
         this.users = users;
         this.tokens = tokens;
+        this.passwordEncoder = passwordEncoder;
+        this.dummyHash = passwordEncoder.encode("dummy-password");
     }
 
     @Transactional
@@ -63,6 +66,7 @@ public class AuthService {
     }
 
     private AuthResponse response(User user) {
-        return AuthResponse.bearer(tokens.issue(user), tokens.expiresInSeconds(), user.getId(), user.getUsername());
+        IssuedToken token = tokens.issue(user);
+        return AuthResponse.bearer(token.value(), token.expiresInSeconds(), user.getId(), user.getUsername());
     }
 }

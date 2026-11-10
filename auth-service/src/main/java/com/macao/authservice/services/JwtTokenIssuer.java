@@ -11,20 +11,22 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 
+/** RS256-signed JWT, verified by the gateway with the public key from /.well-known/jwks.json. */
 @Service
-public class TokenService {
+public class JwtTokenIssuer implements TokenIssuer {
 
     private final JwtEncoder encoder;
     private final RSAKey signingKey;
     private final JwtProperties properties;
 
-    public TokenService(JwtEncoder encoder, RSAKey signingKey, JwtProperties properties) {
+    public JwtTokenIssuer(JwtEncoder encoder, RSAKey signingKey, JwtProperties properties) {
         this.encoder = encoder;
         this.signingKey = signingKey;
         this.properties = properties;
     }
 
-    public String issue(User user) {
+    @Override
+    public IssuedToken issue(User user) {
         Instant now = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(properties.issuer())
@@ -34,10 +36,7 @@ public class TokenService {
                 .expiresAt(now.plus(properties.expiration()))
                 .build();
         JwsHeader header = JwsHeader.with(SignatureAlgorithm.RS256).keyId(signingKey.getKeyID()).build();
-        return encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
-    }
-
-    public long expiresInSeconds() {
-        return properties.expiration().toSeconds();
+        String token = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
+        return new IssuedToken(token, properties.expiration().toSeconds());
     }
 }

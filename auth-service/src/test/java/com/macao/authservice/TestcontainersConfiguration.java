@@ -5,7 +5,6 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.context.annotation.Bean;
 import org.testcontainers.mysql.MySQLContainer;
 
-/** Starts a throwaway MySQL in Docker for tests, same version as docker-compose. */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
 

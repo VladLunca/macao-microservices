@@ -65,7 +65,7 @@ class SecurityConfigTest extends GatewayTestBase {
 
     @Test
     void queryTokenIsAcceptedOnWebSocketPaths() {
-        // Security lets it through; there is no game-service here, so routing itself fails afterwards
+        // No game-service in tests, so routing fails after security
         client.get().uri("/ws/game/room-1?access_token={token}", TestTokens.valid()).exchange()
                 .expectStatus().value(status -> assertThat(status)
                         .isNotEqualTo(HttpStatus.UNAUTHORIZED.value())

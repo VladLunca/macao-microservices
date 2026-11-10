@@ -29,11 +29,13 @@ import java.util.Set;
  *   <li>Jokers can be played on any card. Only the other joker or cards of the joker's color
  *       can be played on it: black (clubs, spades) on the black joker, red (hearts, diamonds)
  *       on the red one.</li>
+ *   <li>Several cards of the same rank can be played together; the last one sets the suit.
+ *       Every attack card counts, but any number of 4s skips only the next player.</li>
  *   <li>4 makes  the next player skip their turn.</li>
- *   <li>7 lets the player add, in the same move, one card of the 7's suit, optionally followed
- *       by the other cards of that rank in any suit (e.g. 7 of clubs, queen of clubs, queen of hearts).
- *       Instead of that card, the joker of the 7's color can follow it.
- *       A 7 played alone makes the player draw one card, even if it was their last card.</li>
+ *   <li>7, or a group of 7s, lets the player add, in the same move, one card of the last 7's suit,
+ *       optionally followed by the other cards of that rank in any suit (e.g. 7 of clubs, queen of
+ *       clubs, queen of hearts). Instead of that card, the joker of the 7's color can follow it.
+ *       A move ending in a 7 makes the player draw one card, even if it was their last card.</li>
  *   <li>Ace changes the active suit to one chosen by the player.</li>
  *   <li>A player who cannot or does not want to play draws one card and the turn passes.</li>
  *   <li>The first player to empty their hand wins.</li>
@@ -123,17 +125,22 @@ public final class Game {
             throw new IllegalMoveException(first + " cannot be played on " + topCard()
                     + (pendingDraw > 0 ? " while under attack" : ""));
         }
-        if (cards.size() > 1) {
+        int groupSize = 1;
+        while (groupSize < cards.size() && cards.get(groupSize).rank() == first.rank()) {
+            groupSize++;
+        }
+        if (groupSize < cards.size()) {
+            Card lastOfGroup = cards.get(groupSize - 1);
+            Card follower = cards.get(groupSize);
             if (first.rank() != Rank.SEVEN) {
-                throw new IllegalMoveException("Only a 7 lets you play more than one card");
+                throw new IllegalMoveException(follower + " does not have the rank of " + first);
             }
-            Card second = cards.get(1);
-            if (!canFollowSeven(first, second)) {
-                throw new IllegalMoveException(second + " cannot follow " + first);
+            if (!canFollowSeven(lastOfGroup, follower)) {
+                throw new IllegalMoveException(follower + " cannot follow " + lastOfGroup);
             }
-            for (Card card : cards.subList(2, cards.size())) {
-                if (card.rank() != second.rank()) {
-                    throw new IllegalMoveException(card + " does not have the rank of " + second);
+            for (Card card : cards.subList(groupSize + 1, cards.size())) {
+                if (card.rank() != follower.rank()) {
+                    throw new IllegalMoveException(card + " does not have the rank of " + follower);
                 }
             }
         }
@@ -159,9 +166,7 @@ public final class Game {
             return;
         }
 
-        if (last.rank().isAttack()) {
-            pendingDraw += last.rank().attackValue();
-        }
+        pendingDraw += cards.stream().mapToInt(card -> card.rank().attackValue()).sum();
         advanceTurn(last.rank() == Rank.FOUR ? 2 : 1);
     }
 
@@ -210,33 +215,25 @@ public final class Game {
         Set<Move> moves = new LinkedHashSet<>();
 
         for (Card first : hand) {
-            if (!canPlay(first)) {
-                continue;
-            }
-            addPlays(moves, List.of(first));
-            if (first.rank() != Rank.SEVEN) {
-                continue;
-            }
-            List<Card> afterFirst = without(hand, first);
-            for (Card second : afterFirst) {
-                if (canFollowSeven(first, second)) {
-                    List<Card> sameRank = without(afterFirst, second).stream()
-                            .filter(card -> card.rank() == second.rank())
-                            .toList();
-                    addChains(moves, List.of(first, second), sameRank);
-                }
+            if (canPlay(first)) {
+                addChains(moves, List.of(first), without(hand, first));
             }
         }
         moves.add(new Move.Draw());
         return List.copyOf(moves);
     }
 
-    private static void addChains(Set<Move> moves, List<Card> chain, List<Card> remaining) {
+    private static void addChains(Set<Move> moves, List<Card> chain, List<Card> rest) {
         addPlays(moves, chain);
-        for (Card next : remaining) {
-            List<Card> longer = new ArrayList<>(chain);
-            longer.add(next);
-            addChains(moves, longer, without(remaining, next));
+        Card first = chain.getFirst();
+        Card last = chain.getLast();
+        boolean afterSevens = last.rank() == Rank.SEVEN && first.rank() == Rank.SEVEN;
+        for (Card next : rest) {
+            if (next.rank() == last.rank() || afterSevens && canFollowSeven(last, next)) {
+                List<Card> longer = new ArrayList<>(chain);
+                longer.add(next);
+                addChains(moves, longer, without(rest, next));
+            }
         }
     }
 

@@ -9,14 +9,6 @@ import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 
-/**
- * Stands in for every service behind the gateway, using the HTTP server built into the JDK.
- * <ul>
- *   <li>{@code /.well-known/jwks.json} serves the public key, like auth-service does</li>
- *   <li>any other path answers {@code "<X-User-Id>|<X-Username>"} as it received them,
- *       so tests see exactly what a downstream service would see ({@code -} when absent)</li>
- * </ul>
- */
 public final class StubBackend {
 
     private static HttpServer server;
@@ -24,7 +16,6 @@ public final class StubBackend {
     private StubBackend() {
     }
 
-    /** Starts the server on first use, on a free port, and keeps it for the whole test run. */
     public static synchronized String url() {
         if (server == null) {
             server = start();

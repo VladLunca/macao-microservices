@@ -21,7 +21,7 @@ public class AuthService {
     private final TokenIssuer tokens;
     private final PasswordEncoder passwordEncoder;
 
-    // Checked when the user does not exist, so both failures take the same time
+    // Same timing for unknown users and wrong passwords
     private final String dummyHash;
 
     public AuthService(UserRepository users, TokenIssuer tokens, PasswordEncoder passwordEncoder) {
@@ -44,7 +44,7 @@ public class AuthService {
             user = users.saveAndFlush(new User(
                     request.username(), request.email(), passwordEncoder.encode(request.password())));
         } catch (DataIntegrityViolationException e) {
-            // Two registrations with the same name at the same moment: the unique key decides
+            // Concurrent registration with the same name
             throw new UserAlreadyExistsException("Username or email is already taken");
         }
         return response(user);
@@ -52,7 +52,7 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
-        // Usernames cannot contain '@', so this tells the two apart
+        // Usernames cannot contain '@'
         Optional<User> user = request.login().contains("@")
                 ? users.findByEmail(request.login())
                 : users.findByUsername(request.login());

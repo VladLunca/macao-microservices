@@ -6,7 +6,6 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record RegisterRequest(
-        // No '@' allowed, so a login value containing '@' is always an email
         @NotBlank
         @Pattern(regexp = "^[a-zA-Z0-9_]{3,20}$",
                 message = "must be 3-20 characters: letters, digits or underscore")

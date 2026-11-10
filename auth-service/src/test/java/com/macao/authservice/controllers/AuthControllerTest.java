@@ -47,7 +47,6 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.user.username").value(username))
                 .andReturn().getResponse().getContentAsString();
 
-        // The token must verify with the public key alone, exactly as the gateway will do it
         Jwt jwt = decoder().decode(JsonPath.read(body, "$.accessToken"));
         assertThat(jwt.getClaimAsString("iss")).isEqualTo("macao-auth");
         assertThat(jwt.getSubject()).isEqualTo(JsonPath.read(body, "$.user.id").toString());
@@ -112,7 +111,7 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.keys[0].kty").value("RSA"))
                 .andExpect(jsonPath("$.keys[0].kid").value(signingKey.getKeyID()))
                 .andExpect(jsonPath("$.keys[0].n").exists())
-                // "d" is the private exponent: it must never be published
+                // "d" is the private exponent
                 .andExpect(jsonPath("$.keys[0].d").doesNotExist());
     }
 

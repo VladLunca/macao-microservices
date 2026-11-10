@@ -18,7 +18,6 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
-/** The JWT implementation alone, without Spring: the token must be exactly what the gateway expects. */
 class JwtTokenIssuerTest {
 
     private static RSAKey signingKey;

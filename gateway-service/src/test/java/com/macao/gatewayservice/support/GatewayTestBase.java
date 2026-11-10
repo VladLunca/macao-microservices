@@ -12,10 +12,6 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-/**
- * Runs the real gateway on a random port, with its real security and filters, but with
- * {@link StubBackend} in place of Eureka and of every service behind it.
- */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "eureka.client.enabled=false")
 @AutoConfigureWebTestClient
@@ -34,10 +30,7 @@ public abstract class GatewayTestBase {
     @TestConfiguration
     static class StubRoutes {
 
-        /**
-         * Order -1 puts these before the routes from application.properties, so /api/auth/**
-         * reaches the stub instead of lb://auth-service, which has no instances without Eureka.
-         */
+        // Before the real /api/auth/** route, which needs Eureka
         @Bean
         RouteLocator stubRoutes(RouteLocatorBuilder routes) {
             return routes.routes()

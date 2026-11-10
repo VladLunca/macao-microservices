@@ -10,10 +10,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-/**
- * Tells downstream services who is calling. Services trust these headers blindly, so the
- * gateway first removes whatever the client sent and only then sets them from a verified JWT.
- */
 @Component
 public class UserHeadersFilter implements GlobalFilter, Ordered {
 
@@ -46,7 +42,6 @@ public class UserHeadersFilter implements GlobalFilter, Ordered {
 
     @Override
     public int getOrder() {
-        // Before every built-in filter, in particular before the one that forwards the request
         return Ordered.HIGHEST_PRECEDENCE;
     }
 }

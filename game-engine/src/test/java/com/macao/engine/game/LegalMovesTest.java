@@ -76,7 +76,7 @@ class LegalMovesTest {
         game.play("alice", BLACK);
 
         assertThat(game.legalMoves("bob")).containsExactlyInAnyOrder(
-                Play.of(c(TWO, CLUBS)), Play.of(RED), new Draw());
+                Play.of(c(TWO, CLUBS)), chain(c(TWO, CLUBS), c(TWO, HEARTS)), Play.of(RED), new Draw());
     }
 
     @Test
@@ -103,8 +103,36 @@ class LegalMovesTest {
                 chain(c(SEVEN, CLUBS), c(QUEEN, CLUBS), c(QUEEN, HEARTS)),
                 chain(c(SEVEN, CLUBS), BLACK),
                 Play.of(c(QUEEN, CLUBS)),
+                chain(c(QUEEN, CLUBS), c(QUEEN, HEARTS)),
                 Play.of(BLACK),
                 new Draw());
+    }
+
+    @Test
+    void cardsOfTheSameRankComeInEveryOrder() {
+        Game game = game(c(NINE, HEARTS),
+                List.of(c(KING, HEARTS), c(KING, SPADES), c(FIVE, CLUBS)), FILLER, FILLER, DRAW_PILE);
+
+        assertThat(game.legalMoves("alice")).containsExactlyInAnyOrder(
+                Play.of(c(KING, HEARTS)),
+                chain(c(KING, HEARTS), c(KING, SPADES)),
+                new Draw());
+    }
+
+    @Test
+    void aGroupOfSevensContinuesWithTheSuitOfTheLastSeven() {
+        Game game = game(c(NINE, HEARTS),
+                List.of(c(SEVEN, HEARTS), c(SEVEN, SPADES), c(QUEEN, SPADES), c(QUEEN, HEARTS)),
+                FILLER, FILLER, DRAW_PILE);
+
+        List<Move> moves = game.legalMoves("alice");
+
+        assertThat(moves).contains(
+                chain(c(SEVEN, HEARTS), c(SEVEN, SPADES)),
+                chain(c(SEVEN, HEARTS), c(SEVEN, SPADES), c(QUEEN, SPADES), c(QUEEN, HEARTS)),
+                chain(c(SEVEN, HEARTS), c(QUEEN, HEARTS), c(QUEEN, SPADES)));
+        assertThat(moves).doesNotContain(
+                chain(c(SEVEN, HEARTS), c(SEVEN, SPADES), c(QUEEN, HEARTS)));
     }
 
     @Test
@@ -118,7 +146,8 @@ class LegalMovesTest {
         assertThat(moves).contains(
                 chain(c(SEVEN, HEARTS), c(KING, HEARTS), c(KING, SPADES), c(KING, DIAMONDS)),
                 chain(c(SEVEN, HEARTS), c(KING, HEARTS), c(KING, DIAMONDS), c(KING, SPADES)));
-        assertThat(moves).filteredOn(move -> move instanceof Play play && play.cards().size() >= 2)
+        assertThat(moves).filteredOn(move -> move instanceof Play play
+                        && play.cards().size() >= 2 && play.cards().getFirst().rank() == SEVEN)
                 .hasSize(1 + 2 + 2);
     }
 
@@ -145,6 +174,11 @@ class LegalMovesTest {
                 () -> attacked(List.of(c(TWO, SPADES), c(THREE, HEARTS), RED, c(SEVEN, HEARTS))),
                 () -> game(c(FIVE, CLUBS),
                         List.of(c(SEVEN, CLUBS), BLACK, RED, c(FOUR, CLUBS), c(FOUR, HEARTS)),
+                        FILLER, FILLER, DRAW_PILE),
+                () -> attacked(List.of(c(TWO, SPADES), c(TWO, CLUBS), c(TWO, DIAMONDS), c(THREE, SPADES))),
+                () -> game(c(NINE, SPADES),
+                        List.of(c(SEVEN, SPADES), c(SEVEN, HEARTS), c(SEVEN, CLUBS), c(ACE, CLUBS), c(ACE, HEARTS),
+                                c(TWO, HEARTS), c(TWO, CLUBS), RED),
                         FILLER, FILLER, DRAW_PILE));
 
         for (Supplier<Game> position : positions) {

@@ -13,7 +13,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 
-/** Signs tokens the way auth-service does, so the gateway is tested against real RS256 JWTs. */
 public final class TestTokens {
 
     public static final String ISSUER = "macao-auth";
@@ -22,10 +21,8 @@ public final class TestTokens {
 
     private static final String KEY_ID = "test-key";
 
-    /** The key the gateway trusts: its public half is served by {@link StubBackend}. */
     private static final RSAKey TRUSTED_KEY = generate();
 
-    /** Same kid, different key pair: a forged token that looks right but whose signature fails. */
     private static final RSAKey FORGED_KEY = generate();
 
     private TestTokens() {
@@ -40,7 +37,7 @@ public final class TestTokens {
     }
 
     public static String expired() {
-        // Well past the 60 seconds of clock skew the gateway tolerates
+        // Beyond the 60s clock skew
         return sign(TRUSTED_KEY, ISSUER, Instant.now().minus(Duration.ofMinutes(10)));
     }
 

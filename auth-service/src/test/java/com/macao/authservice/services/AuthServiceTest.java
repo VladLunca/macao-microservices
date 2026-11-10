@@ -24,10 +24,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
-/**
- * AuthService alone: no Spring, no database, no JWT. Every dependency is an interface,
- * so each one is replaced by a mock or a tiny fake.
- */
 class AuthServiceTest {
 
     private static final String TOKEN = "token-for-ana";
@@ -123,7 +119,6 @@ class AuthServiceTest {
 
         assertThatThrownBy(() -> authService.login(new LoginRequest("nobody", "parola123")))
                 .isInstanceOf(InvalidCredentialsException.class);
-        // Same work as for a real user, so response time does not reveal which usernames exist
         assertThat(passwordEncoder.matchesCalls).isEqualTo(1);
     }
 
@@ -131,13 +126,11 @@ class AuthServiceTest {
         return withId(new User("ana", "ana@test.ro", "hashed:parola123"), 7L);
     }
 
-    /** The id is normally set by the database. */
     private static User withId(User user, long id) {
         ReflectionTestUtils.setField(user, "id", id);
         return user;
     }
 
-    /** Readable "hashes" and a call counter: no BCrypt cost, and the test can see what was checked. */
     private static final class CountingPasswordEncoder implements PasswordEncoder {
 
         int matchesCalls;

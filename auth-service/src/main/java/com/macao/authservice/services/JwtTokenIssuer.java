@@ -11,7 +11,6 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 
-/** RS256-signed JWT, verified by the gateway with the public key from /.well-known/jwks.json. */
 @Service
 public class JwtTokenIssuer implements TokenIssuer {
 

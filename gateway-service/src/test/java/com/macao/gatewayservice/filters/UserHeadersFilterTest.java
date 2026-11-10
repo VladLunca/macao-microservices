@@ -4,7 +4,6 @@ import com.macao.gatewayservice.support.GatewayTestBase;
 import com.macao.gatewayservice.support.TestTokens;
 import org.junit.jupiter.api.Test;
 
-/** The stub backend answers "<X-User-Id>|<X-Username>" exactly as it received them, "-" when absent. */
 class UserHeadersFilterTest extends GatewayTestBase {
 
     @Test

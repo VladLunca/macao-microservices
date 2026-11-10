@@ -95,7 +95,7 @@ class SevenTest {
     }
 
     @Test
-    void onlySevenAllowsSeveralCards() {
+    void onlySevenAllowsCardsOfAnotherRank() {
         Game game = game(c(NINE, HEARTS),
                 List.of(c(KING, HEARTS), c(FIVE, HEARTS), c(SIX, SPADES)),
                 FILLER, FILLER, DRAW_PILE);

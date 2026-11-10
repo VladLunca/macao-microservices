@@ -4,10 +4,6 @@ import com.macao.engine.card.Card;
 import com.macao.engine.card.Suit;
 import java.util.List;
 
-/**
- * Everything a player can do on their turn, as data: it can be listed, sent over the network,
- * stored in a game log and replayed. Sealed, so a switch over it must handle every kind.
- */
 public sealed interface Move {
 
 

@@ -6,7 +6,6 @@ import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Public keys the gateway uses to verify tokens. Internal: the gateway has no route to it. */
 @RestController
 public class JwksController {
 

@@ -4,16 +4,19 @@ import com.macao.engine.card.Card;
 import com.macao.engine.card.Deck;
 import com.macao.engine.card.Rank;
 import com.macao.engine.card.Suit;
+import com.macao.engine.move.Move;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
+import java.util.Set;
 
 /**
  * State and rules of a single Macao game.
@@ -97,7 +100,6 @@ public final class Game {
         return game;
     }
 
-    /** A game in a fixed state, for tests. The first player in the map moves first. */
     static Game of(Map<String, List<Card>> hands, Card topCard, List<Card> drawPile) {
         Game game = new Game(new ArrayList<>(hands.keySet()), new Random(0));
         hands.forEach((player, hand) -> game.hands.put(player, new ArrayList<>(hand)));
@@ -107,13 +109,7 @@ public final class Game {
         return game;
     }
 
-    /**
-     * Plays one or more cards. More than one card is only allowed when the first is a 7: the
-     * second must have the suit of the 7, and any further cards the rank of the second. The
-     * effect of the last card applies.
-     *
-     * @param chosenSuit the new active suit, required when the last card is an ace
-     */
+
     public void play(String playerId, List<Card> cards, Suit chosenSuit) {
         requireTurn(playerId);
         if (cards == null || cards.isEmpty()) {
@@ -132,10 +128,7 @@ public final class Game {
                 throw new IllegalMoveException("Only a 7 lets you play more than one card");
             }
             Card second = cards.get(1);
-            boolean follows = second.rank().isJoker()
-                    ? second.color() == first.color()
-                    : second.suit() == first.suit();
-            if (!follows) {
+            if (!canFollowSeven(first, second)) {
                 throw new IllegalMoveException(second + " cannot follow " + first);
             }
             for (Card card : cards.subList(2, cards.size())) {
@@ -176,11 +169,13 @@ public final class Game {
         play(playerId, List.of(card), null);
     }
 
-    /**
-     * Draws instead of playing: one card normally, or the whole pending attack. The turn passes.
-     *
-     * @return the cards drawn, fewer than expected if both piles are exhausted
-     */
+    public void apply(String playerId, Move move) {
+        switch (move) {
+            case Move.Play play -> play(playerId, play.cards(), play.chosenSuit());
+            case Move.Draw draw -> draw(playerId);
+        }
+    }
+
     public List<Card> draw(String playerId) {
         requireTurn(playerId);
         List<Card> drawn = drawCards(pendingDraw > 0 ? pendingDraw : 1);
@@ -204,7 +199,69 @@ public final class Game {
         return drawn;
     }
 
-    /** Whether the current player may start a move with this card. */
+    public List<Move> legalMoves(String playerId) {
+        if (!hands.containsKey(playerId)) {
+            throw new IllegalArgumentException("Unknown player " + playerId);
+        }
+        if (isFinished() || !currentPlayer().equals(playerId)) {
+            return List.of();
+        }
+        List<Card> hand = hands.get(playerId);
+        Set<Move> moves = new LinkedHashSet<>();
+
+        for (Card first : hand) {
+            if (!canPlay(first)) {
+                continue;
+            }
+            addPlays(moves, List.of(first));
+            if (first.rank() != Rank.SEVEN) {
+                continue;
+            }
+            List<Card> afterFirst = without(hand, first);
+            for (Card second : afterFirst) {
+                if (canFollowSeven(first, second)) {
+                    List<Card> sameRank = without(afterFirst, second).stream()
+                            .filter(card -> card.rank() == second.rank())
+                            .toList();
+                    addChains(moves, List.of(first, second), sameRank);
+                }
+            }
+        }
+        moves.add(new Move.Draw());
+        return List.copyOf(moves);
+    }
+
+    private static void addChains(Set<Move> moves, List<Card> chain, List<Card> remaining) {
+        addPlays(moves, chain);
+        for (Card next : remaining) {
+            List<Card> longer = new ArrayList<>(chain);
+            longer.add(next);
+            addChains(moves, longer, without(remaining, next));
+        }
+    }
+
+    private static void addPlays(Set<Move> moves, List<Card> cards) {
+        if (cards.getLast().rank() == Rank.ACE) {
+            for (Suit suit : Suit.values()) {
+                moves.add(new Move.Play(cards, suit));
+            }
+        } else {
+            moves.add(new Move.Play(cards, null));
+        }
+    }
+
+    private static boolean canFollowSeven(Card seven, Card card) {
+        return card.rank().isJoker()
+                ? card.color() == seven.color()
+                : card.suit() == seven.suit();
+    }
+
+    private static List<Card> without(List<Card> cards, Card card) {
+        List<Card> copy = new ArrayList<>(cards);
+        copy.remove(card);
+        return copy;
+    }
+
     public boolean canPlay(Card card) {
         if (pendingDraw > 0 && !card.rank().isAttack()) {
             return false;
@@ -236,12 +293,10 @@ public final class Game {
         return discardPile.getLast();
     }
 
-    /** The suit to follow, empty while a joker is on top: then only its color matters. */
     public Optional<Suit> activeSuit() {
         return Optional.ofNullable(activeSuit);
     }
 
-    /** Cards the current player has to draw unless they answer with an attack card. */
     public int pendingDraw() {
         return pendingDraw;
     }
@@ -283,7 +338,6 @@ public final class Game {
         currentIndex = (currentIndex + steps) % players.size();
     }
 
-    /** Shuffles the discard pile, except the top card, back into the draw pile. */
     private void refillDrawPile() {
         if (discardPile.size() <= 1) {
             return;

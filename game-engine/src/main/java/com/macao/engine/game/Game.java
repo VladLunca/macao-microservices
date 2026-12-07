@@ -5,6 +5,7 @@ import com.macao.engine.card.Deck;
 import com.macao.engine.card.Rank;
 import com.macao.engine.card.Suit;
 import com.macao.engine.move.Move;
+import com.macao.engine.view.PlayerView;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -257,6 +258,18 @@ public final class Game {
         List<Card> copy = new ArrayList<>(cards);
         copy.remove(card);
         return copy;
+    }
+
+    public PlayerView viewFor(String playerId) {
+        List<Card> hand = hand(playerId);
+        int me = players.indexOf(playerId);
+        List<PlayerView.Opponent> opponents = new ArrayList<>();
+        for (int i = 1; i < players.size(); i++) {
+            String other = players.get((me + i) % players.size());
+            opponents.add(new PlayerView.Opponent(other, hands.get(other).size()));
+        }
+        return new PlayerView(playerId, hand, topCard(), activeSuit, pendingDraw, opponents,
+                drawPile.size(), currentPlayer(), winner);
     }
 
     public boolean canPlay(Card card) {

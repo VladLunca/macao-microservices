@@ -1,5 +1,8 @@
 package com.macao.engine.bot;
 
+import com.macao.engine.card.Card;
+import com.macao.engine.card.RandomShuffler;
+import com.macao.engine.card.RecordingShuffler;
 import com.macao.engine.game.Game;
 import com.macao.engine.move.Move;
 import java.util.ArrayList;
@@ -16,7 +19,10 @@ public final class Simulator {
     }
 
     public Result play(SequencedMap<String, BotStrategy> bots, long seed) {
-        Game game = Game.start(new ArrayList<>(bots.sequencedKeySet()), new Random(seed));
+        List<String> players = List.copyOf(bots.sequencedKeySet());
+        List<List<Card>> shuffles = new ArrayList<>();
+        Game game = Game.start(players,
+                new RecordingShuffler(new RandomShuffler(new Random(seed)), shuffles::add));
         List<Turn> log = new ArrayList<>();
 
         while (!game.isFinished() && log.size() < maxTurns) {
@@ -25,15 +31,17 @@ public final class Simulator {
             game.apply(player, move);
             log.add(new Turn(player, move));
         }
-        return new Result(seed, game.winner().orElse(null), log);
+        return new Result(seed, players, shuffles, game.winner().orElse(null), log);
     }
 
     public record Turn(String playerId, Move move) {
     }
 
-    public record Result(long seed, String winner, List<Turn> log) {
+    public record Result(long seed, List<String> players, List<List<Card>> shuffles, String winner, List<Turn> log) {
 
         public Result {
+            players = List.copyOf(players);
+            shuffles = List.copyOf(shuffles);
             log = List.copyOf(log);
         }
 

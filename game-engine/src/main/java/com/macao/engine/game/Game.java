@@ -2,14 +2,15 @@ package com.macao.engine.game;
 
 import com.macao.engine.card.Card;
 import com.macao.engine.card.Deck;
+import com.macao.engine.card.RandomShuffler;
 import com.macao.engine.card.Rank;
+import com.macao.engine.card.Shuffler;
 import com.macao.engine.card.Suit;
 import com.macao.engine.move.Move;
 import com.macao.engine.view.PlayerView;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -54,16 +55,16 @@ public final class Game {
     private final Map<String, List<Card>> hands = new LinkedHashMap<>();
     private final Deque<Card> drawPile = new ArrayDeque<>();
     private final List<Card> discardPile = new ArrayList<>();
-    private final Random random;
+    private final Shuffler shuffler;
 
     private int currentIndex;
     private Suit activeSuit;
     private int pendingDraw;
     private String winner;
 
-    private Game(List<String> players, Random random) {
+    private Game(List<String> players, Shuffler shuffler) {
         this.players = List.copyOf(players);
-        this.random = random;
+        this.shuffler = shuffler;
     }
 
     public static Game start(List<String> playerIds) {
@@ -71,6 +72,10 @@ public final class Game {
     }
 
     public static Game start(List<String> playerIds, Random random) {
+        return start(playerIds, new RandomShuffler(random));
+    }
+
+    public static Game start(List<String> playerIds, Shuffler shuffler) {
         if (playerIds.size() < MIN_PLAYERS || playerIds.size() > MAX_PLAYERS) {
             throw new IllegalArgumentException(
                     "A game needs " + MIN_PLAYERS + "-" + MAX_PLAYERS + " players, got " + playerIds.size());
@@ -79,10 +84,8 @@ public final class Game {
             throw new IllegalArgumentException("Player ids must be unique");
         }
 
-        Game game = new Game(playerIds, random);
-        List<Card> cards = Deck.standard();
-        Collections.shuffle(cards, random);
-        game.drawPile.addAll(cards);
+        Game game = new Game(playerIds, shuffler);
+        game.drawPile.addAll(shuffler.shuffle(Deck.standard()));
 
         for (String player : game.players) {
             List<Card> hand = new ArrayList<>();
@@ -104,7 +107,7 @@ public final class Game {
     }
 
     static Game of(Map<String, List<Card>> hands, Card topCard, List<Card> drawPile) {
-        Game game = new Game(new ArrayList<>(hands.keySet()), new Random(0));
+        Game game = new Game(new ArrayList<>(hands.keySet()), new RandomShuffler(new Random(0)));
         hands.forEach((player, hand) -> game.hands.put(player, new ArrayList<>(hand)));
         game.discardPile.add(topCard);
         game.activeSuit = topCard.suit();
@@ -353,8 +356,7 @@ public final class Game {
             return;
         }
         Card top = discardPile.removeLast();
-        Collections.shuffle(discardPile, random);
-        drawPile.addAll(discardPile);
+        drawPile.addAll(shuffler.shuffle(discardPile));
         discardPile.clear();
         discardPile.add(top);
     }

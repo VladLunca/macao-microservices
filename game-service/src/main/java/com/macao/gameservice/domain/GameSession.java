@@ -37,6 +37,10 @@ public final class GameSession {
         return players;
     }
 
+    public boolean hasPlayer(String playerId) {
+        return players.stream().anyMatch(player -> player.playerId().equals(playerId));
+    }
+
     public synchronized void apply(String playerId, Move move) {
         game.apply(playerId, move);
         turns.add(new Turn(playerId, move));

@@ -32,7 +32,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"eureka.client.enabled=false", "game.bot-delay=10ms"})
+        properties = {"eureka.client.enabled=false", "game.bot-delay=10ms", "game.reconnect-grace=200ms"})
 class GameWebSocketTest {
 
     private static final String DRAW = """
@@ -138,6 +138,25 @@ class GameWebSocketTest {
         second.send(DRAW);
         assertThat(second.next().at("/view/hand")).hasSize(6);
         first.expectNothing();
+        Thread.sleep(400);
+        assertThat(game.isBotControlled("1")).isFalse();
+    }
+
+    @Test
+    void aPlayerWhoLeavesIsReplacedByTheBot() throws Exception {
+        Client ana = connect("1");
+        Client bob = connect("2");
+        ana.next();
+        bob.next();
+
+        ana.socket.close();
+
+        JsonNode state = bob.next();
+        for (int i = 0; i < 20 && !state.at("/view/myTurn").asBoolean() && state.at("/view/winner").isNull(); i++) {
+            state = bob.next();
+        }
+        assertThat(game.isBotControlled("1")).isTrue();
+        assertThat(game.turns()).extracting(GameSession.Turn::playerId).startsWith("1");
     }
 
     @Test

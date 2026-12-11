@@ -42,11 +42,16 @@ public class WebSocketGameNotifier implements GameNotifier {
         }
     }
 
-    public void disconnect(String gameId, String playerId, WebSocketSession socket) {
+    public boolean disconnect(String gameId, String playerId, WebSocketSession socket) {
+        boolean[] removed = {false};
         connections.computeIfPresent(gameId, (id, players) -> {
-            players.computeIfPresent(playerId, (p, current) -> current.getId().equals(socket.getId()) ? null : current);
+            players.computeIfPresent(playerId, (p, current) -> {
+                removed[0] = current.getId().equals(socket.getId());
+                return removed[0] ? null : current;
+            });
             return players.isEmpty() ? null : players;
         });
+        return removed[0];
     }
 
     @Override

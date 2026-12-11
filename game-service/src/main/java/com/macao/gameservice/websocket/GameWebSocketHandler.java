@@ -5,6 +5,7 @@ import static com.macao.gameservice.websocket.GameHandshakeInterceptor.PLAYER_ID
 
 import com.macao.engine.game.IllegalMoveException;
 import com.macao.engine.move.Move;
+import com.macao.gameservice.services.DisconnectTimeouts;
 import com.macao.gameservice.services.GameService;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
@@ -19,17 +20,21 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
 
     private final GameService gameService;
     private final WebSocketGameNotifier notifier;
+    private final DisconnectTimeouts timeouts;
     private final JsonMapper jsonMapper;
 
-    public GameWebSocketHandler(GameService gameService, WebSocketGameNotifier notifier, JsonMapper jsonMapper) {
+    public GameWebSocketHandler(GameService gameService, WebSocketGameNotifier notifier,
+                                DisconnectTimeouts timeouts, JsonMapper jsonMapper) {
         this.gameService = gameService;
         this.notifier = notifier;
+        this.timeouts = timeouts;
         this.jsonMapper = jsonMapper;
     }
 
     @Override
     public void afterConnectionEstablished(WebSocketSession socket) {
         notifier.connect(gameService.get(gameId(socket)), playerId(socket), socket);
+        timeouts.connected(gameId(socket), playerId(socket));
     }
 
     @Override
@@ -52,7 +57,9 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionClosed(WebSocketSession socket, CloseStatus status) {
-        notifier.disconnect(gameId(socket), playerId(socket), socket);
+        if (notifier.disconnect(gameId(socket), playerId(socket), socket)) {
+            timeouts.disconnected(gameId(socket), playerId(socket));
+        }
     }
 
     private static String gameId(WebSocketSession socket) {

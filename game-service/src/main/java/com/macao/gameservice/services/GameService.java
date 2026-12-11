@@ -1,7 +1,9 @@
 package com.macao.gameservice.services;
 
+import com.macao.engine.bot.BotStrategy;
 import com.macao.engine.card.Shuffler;
 import com.macao.engine.move.Move;
+import com.macao.gameservice.bots.BotTurnScheduler;
 import com.macao.gameservice.domain.GameSession;
 import com.macao.gameservice.domain.Player;
 import com.macao.gameservice.exceptions.NotFoundException;
@@ -18,16 +20,24 @@ public class GameService {
     private final GameRegistry registry;
     private final Shuffler shuffler;
     private final GameNotifier notifier;
+    private final BotStrategy bot;
+    private final BotTurnScheduler botTurns;
 
-    public GameService(GameRegistry registry, Shuffler shuffler, GameNotifier notifier) {
+    public GameService(GameRegistry registry, Shuffler shuffler, GameNotifier notifier,
+                       BotStrategy bot, BotTurnScheduler botTurns) {
         this.registry = registry;
         this.shuffler = shuffler;
         this.notifier = notifier;
+        this.bot = bot;
+        this.botTurns = botTurns;
     }
 
     public GameSession create(List<Player> players) {
         GameSession session = GameSession.start(UUID.randomUUID().toString(), players, shuffler);
         registry.save(session);
+        synchronized (session) {
+            changed(session);
+        }
         return session;
     }
 
@@ -37,13 +47,60 @@ public class GameService {
     }
 
     public void move(String gameId, String playerId, Move move) {
+        GameSession session = getWithPlayer(gameId, playerId);
+        synchronized (session) {
+            session.apply(playerId, move);
+            changed(session);
+        }
+    }
+
+    public void takeOver(String gameId, String playerId) {
+        GameSession session = getWithPlayer(gameId, playerId);
+        synchronized (session) {
+            session.takeOver(playerId);
+            changed(session);
+        }
+    }
+
+    public void giveBack(String gameId, String playerId) {
+        GameSession session = getWithPlayer(gameId, playerId);
+        synchronized (session) {
+            session.giveBack(playerId);
+        }
+    }
+
+    void playBot(String gameId, int expectedTurn) {
+        GameSession session = registry.findById(gameId).orElse(null);
+        if (session == null) {
+            return;
+        }
+        synchronized (session) {
+            if (session.isFinished() || session.turnCount() != expectedTurn) {
+                return;
+            }
+            String player = session.currentPlayer();
+            if (!session.isBotControlled(player)) {
+                return;
+            }
+            session.apply(player, bot.choose(session.viewFor(player), session.legalMoves(player)));
+            changed(session);
+        }
+    }
+
+    private void changed(GameSession session) {
+        notifier.stateChanged(session);
+        if (!session.isFinished() && session.isBotControlled(session.currentPlayer())) {
+            String gameId = session.gameId();
+            int turn = session.turnCount();
+            botTurns.schedule(() -> playBot(gameId, turn));
+        }
+    }
+
+    private GameSession getWithPlayer(String gameId, String playerId) {
         GameSession session = get(gameId);
         if (!session.hasPlayer(playerId)) {
             throw new NotInGameException("Player " + playerId + " is not in game " + gameId);
         }
-        synchronized (session) {
-            session.apply(playerId, move);
-            notifier.stateChanged(session);
-        }
+        return session;
     }
 }

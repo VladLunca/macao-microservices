@@ -7,8 +7,10 @@ import com.macao.engine.game.Game;
 import com.macao.engine.move.Move;
 import com.macao.engine.view.PlayerView;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 public final class GameSession {
 
@@ -16,6 +18,7 @@ public final class GameSession {
     private final List<Player> players;
     private final List<List<Card>> shuffles = new ArrayList<>();
     private final List<Turn> turns = new ArrayList<>();
+    private final Set<String> botControlled = new HashSet<>();
     private final Game game;
 
     private GameSession(String gameId, List<Player> players, Shuffler shuffler) {
@@ -23,6 +26,7 @@ public final class GameSession {
         this.players = List.copyOf(players);
         this.game = Game.start(players.stream().map(Player::playerId).toList(),
                 new RecordingShuffler(shuffler, shuffles::add));
+        players.stream().filter(Player::bot).map(Player::playerId).forEach(botControlled::add);
     }
 
     public static GameSession start(String gameId, List<Player> players, Shuffler shuffler) {
@@ -39,6 +43,26 @@ public final class GameSession {
 
     public boolean hasPlayer(String playerId) {
         return players.stream().anyMatch(player -> player.playerId().equals(playerId));
+    }
+
+    public synchronized boolean isBotControlled(String playerId) {
+        return botControlled.contains(playerId);
+    }
+
+    public synchronized void takeOver(String playerId) {
+        requirePlayer(playerId);
+        botControlled.add(playerId);
+    }
+
+    public synchronized void giveBack(String playerId) {
+        Player player = requirePlayer(playerId);
+        if (!player.bot()) {
+            botControlled.remove(playerId);
+        }
+    }
+
+    public synchronized int turnCount() {
+        return turns.size();
     }
 
     public synchronized void apply(String playerId, Move move) {
@@ -72,6 +96,11 @@ public final class GameSession {
 
     public synchronized List<Turn> turns() {
         return List.copyOf(turns);
+    }
+
+    private Player requirePlayer(String playerId) {
+        return players.stream().filter(player -> player.playerId().equals(playerId)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Unknown player " + playerId));
     }
 
     public record Turn(String playerId, Move move) {

@@ -32,7 +32,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "eureka.client.enabled=false")
+        properties = {"eureka.client.enabled=false", "game.bot-delay=10ms"})
 class GameWebSocketTest {
 
     private static final String DRAW = """
@@ -140,11 +140,31 @@ class GameWebSocketTest {
         first.expectNothing();
     }
 
+    @Test
+    void theBotAnswersByItself() throws Exception {
+        GameSession withBot = gameService.create(List.of(new Player("1", "ana", false), new Player("bot-1", "Bot 1", true)));
+        Client ana = connect("1", withBot);
+        ana.next();
+
+        ana.send(DRAW);
+
+        assertThat(ana.next().at("/view/myTurn").asBoolean()).isFalse();
+        JsonNode state = ana.next();
+        for (int i = 0; i < 20 && !state.at("/view/myTurn").asBoolean() && state.at("/view/winner").isNull(); i++) {
+            state = ana.next();
+        }
+        assertThat(withBot.turns()).extracting(GameSession.Turn::playerId).contains("bot-1");
+    }
+
     private Client connect(String userId) throws Exception {
+        return connect(userId, game);
+    }
+
+    private Client connect(String userId, GameSession target) throws Exception {
         Client client = new Client();
         WebSocketHttpHeaders headers = new WebSocketHttpHeaders();
         headers.add(GameHandshakeInterceptor.USER_ID, userId);
-        URI uri = URI.create("ws://localhost:" + port + "/ws/game/" + game.gameId());
+        URI uri = URI.create("ws://localhost:" + port + "/ws/game/" + target.gameId());
 
         client.socket = new StandardWebSocketClient().execute(client, headers, uri).get(5, SECONDS);
         opened.add(client.socket);

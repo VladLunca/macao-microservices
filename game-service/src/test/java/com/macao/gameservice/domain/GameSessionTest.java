@@ -70,4 +70,38 @@ class GameSessionTest {
         assertThatThrownBy(() -> session.turns().clear()).isInstanceOf(UnsupportedOperationException.class);
         assertThatThrownBy(() -> session.shuffles().clear()).isInstanceOf(UnsupportedOperationException.class);
     }
+
+    @Test
+    void onlyRealBotsStartBotControlled() {
+        assertThat(session.isBotControlled("bot-1")).isTrue();
+        assertThat(session.isBotControlled("1")).isFalse();
+    }
+
+    @Test
+    void aHumanSeatCanBeTakenOverAndGivenBack() {
+        session.takeOver("1");
+        assertThat(session.isBotControlled("1")).isTrue();
+
+        session.giveBack("1");
+        assertThat(session.isBotControlled("1")).isFalse();
+    }
+
+    @Test
+    void aRealBotIsNeverGivenBack() {
+        session.giveBack("bot-1");
+
+        assertThat(session.isBotControlled("bot-1")).isTrue();
+    }
+
+    @Test
+    void onlyPlayersOfTheGameCanBeTakenOver() {
+        assertThatThrownBy(() -> session.takeOver("stranger")).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void turnCountFollowsTheMoves() {
+        session.apply("1", new Move.Draw());
+
+        assertThat(session.turnCount()).isEqualTo(1);
+    }
 }

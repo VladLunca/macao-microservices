@@ -1,0 +1,34 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: var(--card-width, 4.5rem);
+  aspect-ratio: 5 / 7;
+  padding: 0.4rem 0.5rem;
+  border-radius: 0.55rem;
+  background: var(--card);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  color: var(--card-black);
+  font-weight: 800;
+  line-height: 1;
+  text-align: left;
+  user-select: none;
+}
+
+:host(.red) {
+  color: var(--card-red);
+}
+
+.rank {
+  font-size: 1.5rem;
+  letter-spacing: -0.05em;
+}
+
+.suit {
+  align-self: flex-end;
+  font-size: 2.25rem;
+}
+
+:host(.joker) .rank {
+  font-size: 1rem;
+}

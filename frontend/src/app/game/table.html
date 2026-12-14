@@ -1,0 +1,127 @@
+<main>
+  @switch (socket.status()) {
+    @case ('replaced') {
+      <p class="banner" role="alert">
+        This game is open somewhere else. Reload the page to play here instead.
+      </p>
+    }
+    @case ('unavailable') {
+      <p class="banner" role="alert">
+        The game could not be reached. It may be over. <a routerLink="/rooms">Back to rooms</a>
+      </p>
+    }
+    @case ('reconnecting') {
+      <p class="banner" role="status">
+        Connection lost. Reconnecting… A bot plays for you if you are away for a minute.
+      </p>
+    }
+  }
+
+  @if (view(); as game) {
+    <ul class="opponents" aria-label="Opponents">
+      @for (opponent of opponents(); track opponent.playerId) {
+        <li [class.playing]="opponent.playing">
+          <strong>{{ opponent.name }}</strong>
+          <span>{{ opponent.cardCount }} {{ opponent.cardCount === 1 ? 'card' : 'cards' }}</span>
+          @if (opponent.away) {
+            <span class="away">Away, a bot is playing</span>
+          }
+        </li>
+      }
+    </ul>
+
+    <section class="middle" aria-label="Table">
+      <div class="pile">
+        <div class="back" aria-hidden="true"></div>
+        <span>{{ game.drawPileSize }} left</span>
+      </div>
+      <div class="pile">
+        <app-playing-card [card]="game.topCard" />
+        <span class="visually-hidden">Top card: {{ cardName(game.topCard) }}</span>
+        @if (game.activeSuit; as suit) {
+          <span>
+            Suit
+            <b [class.red-suit]="isRedSuit(suit)" [attr.aria-label]="suit.toLowerCase()">{{
+              suitSymbol(suit)
+            }}</b>
+          </span>
+        } @else {
+          <span>{{ game.topCard.rank === 'RED_JOKER' ? 'Any red card' : 'Any black card' }}</span>
+        }
+      </div>
+      @if (game.pendingDraw > 0) {
+        <p class="attack">
+          <b>+{{ game.pendingDraw }}</b> cards to draw
+        </p>
+      }
+    </section>
+
+    <div class="news" aria-live="polite">
+      <p>{{ lastTurnText() }}</p>
+      @if (resultText(); as result) {
+        <h1>{{ result }}</h1>
+      } @else {
+        <h1 [class.mine]="game.myTurn">{{ turnText() }}</h1>
+      }
+    </div>
+
+    @if (socket.error(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+
+    <div class="actions">
+      @if (game.winner) {
+        <a class="button" routerLink="/rooms">Back to rooms</a>
+      } @else if (needsSuit()) {
+        <span>Ask for</span>
+        @for (move of plays(); track move.chosenSuit) {
+          @if (move.chosenSuit; as suit) {
+            <button
+              type="button"
+              class="suit"
+              [class.red-suit]="isRedSuit(suit)"
+              [attr.aria-label]="suit.toLowerCase()"
+              [disabled]="!connected()"
+              (click)="play(move)"
+            >
+              {{ suitSymbol(suit) }}
+            </button>
+          }
+        }
+      } @else {
+        <button
+          type="button"
+          class="primary"
+          [disabled]="!connected() || plays().length === 0"
+          (click)="play(plays()[0])"
+        >
+          Play {{ selected().length > 1 ? selected().length + ' cards' : 'card' }}
+        </button>
+        <button type="button" [disabled]="!connected() || !game.myTurn" (click)="draw()">
+          Draw {{ game.myTurn && game.pendingDraw > 0 ? game.pendingDraw : '' }}
+        </button>
+      }
+    </div>
+
+    <ul class="hand" aria-label="Your hand">
+      @for (item of hand(); track item.name) {
+        <li>
+          <button
+            type="button"
+            [attr.aria-label]="item.name"
+            [attr.aria-pressed]="item.position > 0"
+            [disabled]="!item.enabled"
+            (click)="toggle(item.card)"
+          >
+            <app-playing-card [card]="item.card" />
+            @if (item.position > 0 && selected().length > 1) {
+              <span class="order" aria-hidden="true">{{ item.position }}</span>
+            }
+          </button>
+        </li>
+      }
+    </ul>
+  } @else if (socket.status() === 'connecting') {
+    <p class="news">Joining the game…</p>
+  }
+</main>

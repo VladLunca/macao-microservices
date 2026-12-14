@@ -1,0 +1,74 @@
+<main>
+  @if (gone()) {
+    <h1>This room is closed</h1>
+    <p class="note">Everyone left, or it waited too long to start.</p>
+    <a routerLink="/rooms">See open rooms</a>
+  } @else if (room(); as current) {
+    <h1>{{ current.name }}</h1>
+    <p class="note">
+      @if (!isSeated()) {
+        You are not at this table yet.
+      } @else if (!canStart()) {
+        You need at least two players. {{ isHost() ? 'Add a bot or wait for a friend.' : '' }}
+      } @else if (isHost()) {
+        Start when everyone is here.
+      } @else {
+        Waiting for the host to start the game.
+      }
+    </p>
+
+    <ul>
+      @for (seat of current.seats; track seat.playerId) {
+        <li>
+          <span class="name">{{ seat.name }}</span>
+          @if (seat.playerId === current.hostId) {
+            <span class="tag">Host</span>
+          }
+          @if (seat.bot && isHost()) {
+            <button
+              type="button"
+              class="link"
+              [attr.aria-label]="'Remove ' + seat.name"
+              [disabled]="busy()"
+              (click)="removeBot(seat.playerId)"
+            >
+              Remove
+            </button>
+          }
+        </li>
+      }
+      @for (seat of emptySeats(); track seat) {
+        <li class="free">Empty seat</li>
+      }
+    </ul>
+
+    <div class="actions">
+      @if (isSeated()) {
+        @if (isHost()) {
+          <button
+            type="button"
+            class="primary"
+            [disabled]="busy() || !canStart()"
+            (click)="start()"
+          >
+            Start game
+          </button>
+          <button type="button" [disabled]="busy() || current.full" (click)="addBot()">
+            Add bot
+          </button>
+        }
+        <button type="button" [disabled]="busy()" (click)="leave()">Leave room</button>
+      } @else {
+        <button type="button" class="primary" [disabled]="busy() || current.full" (click)="join()">
+          Take a seat
+        </button>
+      }
+    </div>
+  } @else if (!loadError()) {
+    <p class="note">Loading the room…</p>
+  }
+
+  @if (error() ?? loadError(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+</main>

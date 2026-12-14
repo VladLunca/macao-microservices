@@ -1,0 +1,36 @@
+main {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 24rem);
+  align-items: center;
+  gap: 4rem;
+  max-width: 62rem;
+  min-height: 80dvh;
+  margin: 0 auto;
+  padding: 2rem 1.25rem;
+}
+
+h1 {
+  font-size: clamp(3.5rem, 12vw, 7rem);
+  line-height: 0.9;
+}
+
+.intro p {
+  max-width: 24rem;
+  margin-top: 1.25rem;
+  font-size: 1.15rem;
+  color: var(--muted);
+}
+
+form {
+  display: grid;
+  gap: 1rem;
+  margin: 1.25rem 0 1rem;
+}
+
+@media (max-width: 720px) {
+  main {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: 2rem;
+  }
+}

@@ -29,8 +29,9 @@ class GameServiceTest {
     private final InMemoryGameRegistry registry = new InMemoryGameRegistry();
     private final List<GameSession> notified = new ArrayList<>();
     private final Deque<Runnable> botTurns = new ArrayDeque<>();
+    private final List<GameSession> ended = new ArrayList<>();
     private final GameService service = new GameService(registry, new RandomShuffler(new Random(1)),
-            notified::add, new RandomBot(new Random(2)), botTurns::add);
+            notified::add, new RandomBot(new Random(2)), botTurns::add, ended::add);
 
     @Test
     void createStartsSavesAndAnnouncesTheGame() {
@@ -137,6 +138,20 @@ class GameServiceTest {
 
         assertThat(session.isFinished()).isTrue();
         assertThat(session.winner()).isPresent();
+        assertThat(ended).containsExactly(session);
+    }
+
+    @Test
+    void leavingAFinishedGameDoesNotEndItAgain() {
+        GameSession session = service.create(List.of(ANA, BOB));
+        service.takeOver(session.gameId(), "1");
+        service.takeOver(session.gameId(), "2");
+        runBotTurns();
+        assertThat(ended).containsExactly(session);
+
+        service.takeOver(session.gameId(), "1");
+
+        assertThat(ended).containsExactly(session);
     }
 
     @Test
@@ -167,10 +182,13 @@ class GameServiceTest {
         GameSession session = service.create(List.of(ANA, BOB));
         service.takeOver(session.gameId(), "1");
 
+        notified.clear();
+
         service.giveBack(session.gameId(), "1");
         runBotTurns();
 
         assertThat(session.turns()).isEmpty();
+        assertThat(notified).containsExactly(session);
     }
 
     private void runBotTurns() {

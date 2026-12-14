@@ -22,14 +22,16 @@ public class GameService {
     private final GameNotifier notifier;
     private final BotStrategy bot;
     private final BotTurnScheduler botTurns;
+    private final GameEndHandler endHandler;
 
     public GameService(GameRegistry registry, Shuffler shuffler, GameNotifier notifier,
-                       BotStrategy bot, BotTurnScheduler botTurns) {
+                       BotStrategy bot, BotTurnScheduler botTurns, GameEndHandler endHandler) {
         this.registry = registry;
         this.shuffler = shuffler;
         this.notifier = notifier;
         this.bot = bot;
         this.botTurns = botTurns;
+        this.endHandler = endHandler;
     }
 
     public GameSession create(List<Player> players) {
@@ -57,15 +59,21 @@ public class GameService {
     public void takeOver(String gameId, String playerId) {
         GameSession session = getWithPlayer(gameId, playerId);
         synchronized (session) {
-            session.takeOver(playerId);
-            changed(session);
+            if (!session.isFinished()) {
+                session.takeOver(playerId);
+                changed(session);
+            }
         }
     }
 
     public void giveBack(String gameId, String playerId) {
         GameSession session = getWithPlayer(gameId, playerId);
         synchronized (session) {
+            boolean wasBotControlled = session.isBotControlled(playerId);
             session.giveBack(playerId);
+            if (wasBotControlled) {
+                notifier.stateChanged(session);
+            }
         }
     }
 
@@ -89,7 +97,9 @@ public class GameService {
 
     private void changed(GameSession session) {
         notifier.stateChanged(session);
-        if (!session.isFinished() && session.isBotControlled(session.currentPlayer())) {
+        if (session.isFinished()) {
+            endHandler.gameEnded(session);
+        } else if (session.isBotControlled(session.currentPlayer())) {
             String gameId = session.gameId();
             int turn = session.turnCount();
             botTurns.schedule(() -> playBot(gameId, turn));

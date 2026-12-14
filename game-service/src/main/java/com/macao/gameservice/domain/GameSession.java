@@ -61,6 +61,10 @@ public final class GameSession {
         }
     }
 
+    public synchronized Optional<Turn> lastTurn() {
+        return turns.isEmpty() ? Optional.empty() : Optional.of(turns.getLast());
+    }
+
     public synchronized int turnCount() {
         return turns.size();
     }

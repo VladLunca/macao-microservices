@@ -134,8 +134,10 @@ services:
     image: macao/game-service
     environment:
       <<: *eureka-env
+      REDIS_HOST: redis
     depends_on:
-      - discovery-server-service
+      discovery-server-service: { condition: service_started }
+      redis: { condition: service_healthy }
 
   gateway-service:
     <<: *service

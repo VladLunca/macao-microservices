@@ -4,6 +4,7 @@ import com.macao.gameservice.domain.GameSession;
 import com.macao.gameservice.messages.ServerMessage;
 import com.macao.gameservice.notifications.GameNotifier;
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
@@ -68,7 +69,12 @@ public class WebSocketGameNotifier implements GameNotifier {
     }
 
     private static ServerMessage stateFor(GameSession session, String playerId) {
-        return new ServerMessage.State(session.viewFor(playerId), session.legalMoves(playerId));
+        List<ServerMessage.PlayerInfo> players = session.players().stream()
+                .map(player -> new ServerMessage.PlayerInfo(player.playerId(), player.name(), player.bot(),
+                        session.isBotControlled(player.playerId())))
+                .toList();
+        return new ServerMessage.State(session.viewFor(playerId), session.legalMoves(playerId), players,
+                session.lastTurn().orElse(null));
     }
 
     private void send(WebSocketSession socket, ServerMessage message) {

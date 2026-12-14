@@ -21,7 +21,7 @@ class DisconnectTimeoutsTest {
 
     private final ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
     private final GameService gameService = new GameService(new InMemoryGameRegistry(),
-            new RandomShuffler(new Random(1)), session -> { }, new RandomBot(new Random(2)), turn -> { });
+            new RandomShuffler(new Random(1)), session -> { }, new RandomBot(new Random(2)), turn -> { }, ended -> { });
     private final DisconnectTimeouts timeouts;
     private final GameSession game;
 

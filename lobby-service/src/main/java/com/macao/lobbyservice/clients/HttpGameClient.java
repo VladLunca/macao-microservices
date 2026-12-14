@@ -3,6 +3,7 @@ package com.macao.lobbyservice.clients;
 import com.macao.lobbyservice.domain.Seat;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -11,7 +12,8 @@ public class HttpGameClient implements GameClient {
 
     private final RestClient restClient;
 
-    public HttpGameClient(RestClient.Builder loadBalancedBuilder, @Value("${lobby.game-service-url}") String baseUrl) {
+    public HttpGameClient(@LoadBalanced RestClient.Builder loadBalancedBuilder,
+                          @Value("${lobby.game-service-url}") String baseUrl) {
         this.restClient = loadBalancedBuilder.baseUrl(baseUrl).build();
     }
 

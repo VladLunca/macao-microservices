@@ -14,9 +14,10 @@ client. Create a room, invite friends or add bots, and play live over WebSocket.
 - Live games: every player sees only their own hand
 - A bot takes over a player who has been gone for a minute, and gives the seat back when they return
 - Every finished game is published as an event, with all the moves needed to replay it
+- Player statistics: games played, wins, abandoned games and recent results
 
-Matchmaking, ranking and player statistics are next. Their services start and register, but have no
-features yet.
+Matchmaking and ranking are next. Their services start and register, but have no features yet. The
+statistics are available through the API, but the client has no profile page yet.
 
 ## Contents
 
@@ -24,6 +25,7 @@ features yet.
 - [Rules](#rules)
 - [Architecture](#architecture)
 - [Game protocol](#game-protocol)
+- [Statistics API](#statistics-api)
 - [Design decisions](#design-decisions)
 - [Known limits](#known-limits)
 - [Development](#development)
@@ -85,17 +87,21 @@ flowchart TB
         auth[auth-service]
         lobby[lobby-service]
         game[game-service + game-engine]
+        stats[player-stats-service]
         eureka[Eureka]
         authdb[(MySQL: users)]
         redis[(Redis: rooms and events)]
+        statsdb[(MongoDB: finished games)]
     end
 
     browser -- "HTTP and WebSocket" --> nginx --> gateway
     gateway -- "/api/auth" --> auth --> authdb
     gateway -- "/api/lobby" --> lobby --> redis
     gateway -- "/ws/game" --> game
+    gateway -- "/api/players" --> stats --> statsdb
     lobby -- "POST /internal/games" --> game
     game -- "game-ended stream" --> redis
+    redis -- "game-ended stream" --> stats
     gateway -. "looks up services" .-> eureka
     lobby -. "looks up game-service" .-> eureka
 ```
@@ -112,10 +118,11 @@ and headers, and each has its own model of a player.
 | `auth-service` | 8081 | Registration and login. Signs tokens and publishes the public key |
 | `lobby-service` | 8082 | Rooms, seats and bots, stored in Redis |
 | `game-service` | 8090 | Runs the games in memory and talks to players over WebSocket |
+| `player-stats-service` | 8085 | Stores finished games in MongoDB and computes each player's statistics |
 | `discovery-server-service` | 8761 | Eureka |
 | `game-engine` | | The rules, as a plain Java library with no dependencies |
 | `frontend` | 80 | Angular client, served by Nginx |
-| `matchmaking-service`, `ranking-service`, `player-stats-service` | 8083 to 8085 | Not implemented yet |
+| `matchmaking-service`, `ranking-service` | 8083, 8084 | Not implemented yet |
 
 ### Signing in
 
@@ -208,6 +215,32 @@ stateDiagram-v2
 A seat that is waiting keeps its turn, so a short network problem costs nothing. A player who never
 opens the game is handled the same way as one who leaves.
 
+### Recording a finished game
+
+```mermaid
+sequenceDiagram
+    participant S as game-service
+    participant R as Redis
+    participant P as player-stats-service
+    participant M as MongoDB
+
+    Note over P,R: on start: create the player-stats group if missing,<br/>then retry entries this consumer never acknowledged
+    S->>R: XADD game-ended
+    P->>R: XREADGROUP player-stats
+    R-->>P: entry
+    alt the payload can be read
+        P->>M: save the game, keyed by gameId
+        P->>R: XACK
+    else the payload is broken
+        P->>R: XACK, and log an error
+    end
+```
+
+If player-stats stops between saving and acknowledging, the entry stays pending and is read again on the
+next start. Saving the same game twice only overwrites it. A new consumer group starts from the oldest
+entry in the stream, so earlier games are counted too, as long as they are among the roughly 10,000 the
+stream keeps.
+
 ### Inside game-service
 
 ```mermaid
@@ -275,6 +308,38 @@ The server answers with a `STATE` message after every change (your view of the t
 the players and the last turn), or with `ERROR` and a `message` when it refuses a move.
 
 When a game ends, its players, winner, shuffles and turns are added to the `game-ended` Redis stream.
+
+## Statistics API
+
+Both endpoints need a token, like the rest of the API.
+
+- `GET /api/players/me/stats`: your own statistics
+- `GET /api/players/{playerId}/stats`: any player's statistics
+
+```json
+{
+  "playerId": "1",
+  "name": "ana",
+  "gamesPlayed": 4,
+  "wins": 1,
+  "abandoned": 2,
+  "winRate": 0.25,
+  "recentGames": [
+    {
+      "gameId": "adc9081d-7907-4831-ad2e-7cec77ac0948",
+      "endedAt": "2026-12-15T11:46:37.382Z",
+      "won": false,
+      "abandoned": true,
+      "cardsLeft": 6,
+      "opponents": ["bob", "Bot 1"]
+    }
+  ]
+}
+```
+
+`recentGames` holds the 10 newest games. `name` is the one used in the newest game, and is `null` for a
+player with no games. A player with no games gets zeros, not an error, because this service does not
+know which accounts exist.
 
 ## Design decisions
 
@@ -363,6 +428,21 @@ When someone leaves, the others keep their game. Removing the player would have 
 for their cards and turns. The event marks these players as `abandoned`, so the ranking can still count
 it against them.
 
+A win taken by the bot does not count for the player who left. Otherwise leaving a game and letting the
+bot finish it could look like a win.
+
+### Statistics are computed, not counted
+
+`player-stats-service` keeps one document per finished game, with the game id as the key. The numbers
+are computed by a MongoDB aggregation when someone asks for them, using an index on the player id.
+
+Counters updated with `$inc` would be cheaper to read, but an event delivered twice would count twice,
+and a crash between saving a game and updating the counters would leave them wrong. Storing the game
+under its own id makes a repeated event harmless. A new statistic can be computed for old games too.
+
+**Cost:** each request reads all the games of that player. A cache would be the next step if this ever
+gets slow.
+
 ## Known limits
 
 - **Running games live in memory.** Restarting `game-service` ends them. The log already holds what is
@@ -371,6 +451,8 @@ it against them.
   a game to the same one.
 - **An event can be lost.** If Redis is unavailable when a game ends, the failure is logged but not
   retried.
+- **A failed entry waits for a restart.** If MongoDB is unavailable while player-stats is running, the
+  entry stays pending and is retried only when the service starts again.
 - **A connected player can stall a game** by not moving. A time limit per turn is planned.
 
 ## Development

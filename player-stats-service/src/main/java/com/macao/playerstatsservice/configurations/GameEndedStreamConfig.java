@@ -43,7 +43,11 @@ public class GameEndedStreamConfig {
                 .consumer(consumer)
                 .autoAcknowledge(false)
                 .cancelOnError(e -> false)
-                .errorHandler(e -> log.error("Could not handle a game-ended entry", e))
+                .errorHandler(e -> {
+                    if (container.isRunning()) {
+                        log.error("Could not handle a game-ended entry", e);
+                    }
+                })
                 .build(), listener);
         container.start();
         return container;

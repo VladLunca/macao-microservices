@@ -102,9 +102,11 @@ services:
     environment:
       <<: *eureka-env
       PLAYER_STATS_MONGODB_URI: mongodb://mongo:27017/stats_db
+      REDIS_HOST: redis
     depends_on:
       discovery-server-service: { condition: service_started }
       mongo: { condition: service_healthy }
+      redis: { condition: service_healthy }
 
   lobby-service:
     <<: *service
